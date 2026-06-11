@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Photo — Photobooth</title>
+<style>
+  :root {
+    --gold: #C9A96E;
+    --black: #0D0D0D;
+    --off-white: #F8F6F2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: var(--black);
+    color: var(--off-white);
+    font-family: 'Georgia', serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    text-align: center;
+  }
+
+  .logo-mark {
+    margin-bottom: 32px;
+    opacity: 0.8;
+  }
+
+  .logo-mark svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: normal;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    font-style: italic;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 40px;
+  }
+
+  .photo-preview {
+    max-width: 420px;
+    width: 100%;
+    margin: 0 auto 32px;
+  }
+
+  .photo-preview img {
+    width: 100%;
+    border: 1px solid rgba(201,169,110,0.3);
+    border-radius: 4px;
+    display: block;
+  }
+
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 56px;
+    background: var(--gold);
+    color: var(--black);
+    text-decoration: none;
+    font-family: 'Georgia', serif;
+    font-size: 13px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    border-radius: 4px;
+    transition: all 0.2s;
+    border: 1px solid var(--gold);
+    cursor: pointer;
+    margin-bottom: 16px;
+  }
+
+  .download-btn:hover {
+    background: transparent;
+    color: var(--gold);
+  }
+
+  .expire-notice {
+    font-size: 11px;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 0.05em;
+    margin-top: 24px;
+  }
+
+  .error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .error-icon {
+    font-size: 48px;
+    opacity: 0.5;
+  }
+
+  .error-text {
+    font-size: 16px;
+    color: rgba(255,255,255,0.6);
+  }
+
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 2px solid rgba(201,169,110,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="logo-mark">
+  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="24" cy="24" r="22" stroke="#C9A96E" stroke-width="1"/>
+    <path d="M24 10 C17 17, 10 19, 10 25 C10 31, 17 35, 24 35 C31 35, 38 31, 38 25 C38 19, 31 17, 24 10Z" fill="none" stroke="#C9A96E" stroke-width="0.8"/>
+    <circle cx="24" cy="25" r="6" fill="none" stroke="#C9A96E" stroke-width="0.8"/>
+  </svg>
+</div>
+
+<div id="content">
+  <div class="loading">
+    <div class="spinner"></div>
+    <p style="font-size:13px;color:rgba(255,255,255,0.4);letter-spacing:0.1em">Loading your photo...</p>
+  </div>
+</div>
+
+<script>
+const photoId = window.location.pathname.split('/').pop();
+
+async function loadPhoto() {
+  try {
+    const res = await fetch(`/api/session/${photoId}`);
+
+    if (res.status === 410) {
+      showError('This photo has expired', 'The download link is no longer available.');
+      return;
+    }
+
+    if (!res.ok) {
+      showError('Photo not found', 'This link may be invalid or the photo has been deleted.');
+      return;
+    }
+
+    const data = await res.json();
+    showPhoto(data);
+
+  } catch(e) {
+    showError('Unable to load photo', 'Please check your connection and try again.');
+  }
+}
+
+function showPhoto(data) {
+  const photoUrl = data.final_url;
+  const guestName = data.guest_name || 'Your Memory';
+  const expiresAt = data.expires_at
+    ? new Date(data.expires_at * 1000).toLocaleDateString()
+    : null;
+
+  document.getElementById('content').innerHTML = `
+    <h1>${escapeHtml(guestName)}</h1>
+    <p class="subtitle">Your memory from the photobooth</p>
+
+    <div class="photo-preview">
+      <img src="${photoUrl}" alt="Your Photo" loading="lazy">
+    </div>
+
+    <a href="${photoUrl}" download="photobooth-memory.png" class="download-btn" onclick="handleDownload(event, '${photoUrl}')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Save Photo
+    </a>
+
+    ${expiresAt ? `<p class="expire-notice">Available until ${expiresAt}</p>` : ''}
+  `;
+}
+
+function showError(title, message) {
+  document.getElementById('content').innerHTML = `
+    <div class="error-state">
+      <div class="error-icon">📷</div>
+      <h1 style="font-size:20px">${title}</h1>
+      <p class="error-text">${message}</p>
+    </div>
+  `;
+}
+
+async function handleDownload(e, url) {
+  e.preventDefault();
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = 'photobooth-memory.png';
+    a.click();
+    URL.revokeObjectURL(blobUrl);
+  } catch(err) {
+    window.open(url, '_blank');
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(str));
+  return div.innerHTML;
+}
+
+loadPhoto();
+</script>
+</body>
+</html>

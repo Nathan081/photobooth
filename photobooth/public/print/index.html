@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Station — Photobooth</title>
+<style>
+  :root {
+    --gold: #C9A96E;
+    --gold-light: #E8D5B0;
+    --black: #0D0D0D;
+    --bg: #111318;
+    --surface: #1a1d24;
+    --border: rgba(255,255,255,0.08);
+    --text: #E8E6E0;
+    --text-muted: #888;
+    --green: #4CAF50;
+    --orange: #FF9800;
+    --red: #F44336;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ===== HEADER ===== */
+  .station-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .station-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .station-brand-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--gold), #a07840);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .station-brand-icon svg {
+    width: 20px;
+    height: 20px;
+    stroke: white;
+    fill: none;
+  }
+
+  .station-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--text);
+  }
+
+  .station-subtitle {
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 32px;
+  }
+
+  .stat-item {
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-top: 2px;
+  }
+
+  .live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--green);
+    letter-spacing: 0.05em;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: live-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes live-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* ===== MAIN =====  */
+  .main {
+    padding: 32px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* ===== QUEUE GRID ===== */
+  .queue-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+  }
+
+  .queue-empty {
+    grid-column: 1/-1;
+    text-align: center;
+    padding: 80px 24px;
+    color: var(--text-muted);
+  }
+
+  .queue-empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+
+  .queue-empty p {
+    font-size: 14px;
+    letter-spacing: 0.05em;
+  }
+
+  /* ===== QUEUE CARD ===== */
+  .queue-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.15s;
+    position: relative;
+  }
+
+  .queue-card:hover {
+    border-color: rgba(201,169,110,0.3);
+    transform: translateY(-2px);
+  }
+
+  .queue-card.status-printing {
+    border-color: rgba(255,152,0,0.4);
+    animation: printing-pulse 2s ease-in-out infinite;
+  }
+
+  .queue-card.status-printed {
+    border-color: rgba(76,175,80,0.3);
+    opacity: 0.7;
+  }
+
+  @keyframes printing-pulse {
+    0%, 100% { border-color: rgba(255,152,0,0.4); }
+    50% { border-color: rgba(255,152,0,0.8); }
+  }
+
+  .card-thumbnail {
+    position: relative;
+    aspect-ratio: 3/4;
+    overflow: hidden;
+    background: #222;
+  }
+
+  .card-thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s;
+  }
+
+  .queue-card:hover .card-thumbnail img {
+    transform: scale(1.03);
+  }
+
+  .card-status-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .badge-pending {
+    background: rgba(201,169,110,0.2);
+    color: var(--gold);
+    border: 1px solid var(--gold);
+  }
+
+  .badge-printing {
+    background: rgba(255,152,0,0.2);
+    color: var(--orange);
+    border: 1px solid var(--orange);
+  }
+
+  .badge-printed {
+    background: rgba(76,175,80,0.2);
+    color: var(--green);
+    border: 1px solid var(--green);
+  }
+
+  .card-info {
+    padding: 16px;
+  }
+
+  .card-guest {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-time {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  .card-actions {
+    padding: 0 16px 16px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .action-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: 1px solid;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-print {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .btn-print:hover, .btn-print:active {
+    background: var(--gold);
+    color: var(--black);
+  }
+
+  .btn-reprint {
+    border-color: rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.6);
+  }
+
+  .btn-reprint:hover {
+    border-color: white;
+    color: white;
+  }
+
+  .btn-delete {
+    flex: 0;
+    padding: 10px 12px;
+    border-color: rgba(244,67,54,0.3);
+    color: rgba(244,67,54,0.6);
+  }
+
+  .btn-delete:hover {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(244,67,54,0.1);
+  }
+
+  /* ===== PRINT PREVIEW MODAL ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    max-width: 500px;
+    width: 90%;
+    text-align: center;
+  }
+
+  .modal-title {
+    font-size: 18px;
+    letter-spacing: 0.1em;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .modal-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 24px;
+  }
+
+  .modal-preview img {
+    max-width: 100%;
+    max-height: 60vh;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+    justify-content: center;
+  }
+
+  .modal-btn {
+    padding: 14px 32px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.15s;
+  }
+
+  .modal-btn-confirm {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--black);
+  }
+
+  .modal-btn-confirm:hover {
+    background: transparent;
+    color: var(--gold);
+  }
+
+  .modal-btn-cancel {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .modal-btn-cancel:hover {
+    border-color: white;
+    color: white;
+  }
+
+  /* ===== PRINT STYLESHEET ===== */
+  @media print {
+    body * { visibility: hidden; }
+    #print-content, #print-content * { visibility: visible; }
+    #print-content {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: white;
+    }
+    #print-content img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+  }
+
+  #print-content { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="station-header">
+  <div class="station-brand">
+    <div class="station-brand-icon">
+      <svg viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+    </div>
+    <div>
+      <div class="station-title">Print Station</div>
+      <div class="station-subtitle">Photobooth</div>
+    </div>
+  </div>
+
+  <div class="header-stats">
+    <div class="stat-item">
+      <div class="stat-value" id="stat-pending">0</div>
+      <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-printed">0</div>
+      <div class="stat-label">Printed</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-label">Total</div>
+    </div>
+  </div>
+
+  <div class="live-indicator">
+    <div class="live-dot"></div>
+    Live Queue
+  </div>
+</header>
+
+<!-- Main -->
+<main class="main">
+  <div class="section-header">
+    <span class="section-title">Print Queue</span>
+    <span style="font-size:12px;color:var(--text-muted)" id="last-updated">Connecting...</span>
+  </div>
+
+  <div class="queue-grid" id="queue-grid">
+    <div class="queue-empty">
+      <div class="queue-empty-icon">📭</div>
+      <p>No photos in queue yet</p>
+      <p style="margin-top:8px;font-size:12px">New photos will appear here automatically</p>
+    </div>
+  </div>
+</main>
+
+<!-- Print Preview Modal -->
+<div class="modal-overlay" id="print-modal">
+  <div class="modal">
+    <div class="modal-title">Ready to Print</div>
+    <div class="modal-subtitle" id="modal-subtitle"></div>
+    <div class="modal-preview">
+      <img id="modal-preview-img" src="" alt="">
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" onclick="closePrintModal()">Cancel</button>
+      <button class="modal-btn modal-btn-confirm" onclick="confirmPrint()">🖨️ Print Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden print content -->
+<div id="print-content">
+  <img id="print-image" src="" alt="Print Photo">
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let currentPrintId = null;
+let currentPrintUrl = null;
+let queue = [];
+
+const socket = io();
+
+// Init
+window.addEventListener('load', () => {
+  loadQueue();
+  setupSocket();
+});
+
+async function loadQueue() {
+  try {
+    const res = await fetch('/api/print/queue');
+    queue = await res.json();
+    renderQueue();
+    updateStats();
+    document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById('last-updated').textContent = 'Error loading queue';
+  }
+}
+
+function renderQueue() {
+  const grid = document.getElementById('queue-grid');
+
+  if (!queue.length) {
+    grid.innerHTML = `
+      <div class="queue-empty">
+        <div class="queue-empty-icon">📭</div>
+        <p>No photos in queue yet</p>
+        <p style="margin-top:8px;font-size:12px">New photos will appear here automatically</p>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = '';
+
+  for (const item of queue) {
+    const card = document.createElement('div');
+    card.className = `queue-card status-${item.print_status}`;
+    card.id = `card-${item.id}`;
+
+    const thumbUrl = item.thumbnail_url && item.thumbnail_url !== '/uploads/undefined'
+      ? item.thumbnail_url
+      : item.final_url;
+
+    const guestName = item.guest_name || 'Anonymous Guest';
+    const time = new Date(item.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const badgeClass = `badge-${item.print_status}`;
+    const statusLabel = { pending: 'Pending', printing: 'Printing...', printed: 'Printed' }[item.print_status] || item.print_status;
+
+    card.innerHTML = `
+      <div class="card-thumbnail">
+        <img src="${thumbUrl}" alt="${guestName}" loading="lazy"
+             onerror="this.src='${item.final_url}'">
+        <div class="card-status-badge ${badgeClass}">${statusLabel}</div>
+      </div>
+      <div class="card-info">
+        <div class="card-guest">${escapeHtml(guestName)}</div>
+        <div class="card-time">${time}</div>
+      </div>
+      <div class="card-actions">
+        ${item.print_status !== 'printed'
+          ? `<button class="action-btn btn-print" onclick="openPrintModal('${item.id}', '${item.final_url}', '${escapeHtml(guestName)}')">
+               🖨️ Print
+             </button>`
+          : `<button class="action-btn btn-reprint" onclick="openPrintModal('${item.id}', '${item.final_url}', '${escapeHtml(guestName)}')">
+               ↩ Reprint
+             </button>`
+        }
+        <button class="action-btn btn-delete" onclick="deleteItem('${item.id}')" title="Delete">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+      </div>
+    `;
+
+    grid.appendChild(card);
+  }
+}
+
+function updateStats() {
+  const pending = queue.filter(i => i.print_status === 'pending').length;
+  const printed = queue.filter(i => i.print_status === 'printed').length;
+  document.getElementById('stat-pending').textContent = pending;
+  document.getElementById('stat-printed').textContent = printed;
+  document.getElementById('stat-total').textContent = queue.length;
+}
+
+function openPrintModal(id, url, guestName) {
+  currentPrintId = id;
+  currentPrintUrl = url;
+  document.getElementById('modal-preview-img').src = url;
+  document.getElementById('modal-subtitle').textContent = `Guest: ${guestName}`;
+  document.getElementById('print-modal').classList.add('open');
+}
+
+function closePrintModal() {
+  document.getElementById('print-modal').classList.remove('open');
+  currentPrintId = null;
+  currentPrintUrl = null;
+}
+
+async function confirmPrint() {
+  if (!currentPrintId) return;
+
+  // Update status to printing
+  await updateStatus(currentPrintId, 'printing');
+  closePrintModal();
+
+  // Trigger browser print
+  document.getElementById('print-image').src = currentPrintUrl;
+  document.getElementById('print-content').style.display = 'flex';
+
+  setTimeout(() => {
+    window.print();
+
+    // After print dialog
+    setTimeout(async () => {
+      document.getElementById('print-content').style.display = 'none';
+      await updateStatus(currentPrintId, 'printed');
+    }, 1000);
+  }, 200);
+}
+
+async function updateStatus(id, status) {
+  await fetch(`/api/print/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status })
+  });
+
+  // Update local state
+  const item = queue.find(i => i.id === id);
+  if (item) {
+    item.print_status = status;
+    renderQueue();
+    updateStats();
+  }
+}
+
+async function deleteItem(id) {
+  if (!confirm('Delete this photo from the queue?')) return;
+
+  await fetch(`/api/print/${id}`, { method: 'DELETE' });
+  queue = queue.filter(i => i.id !== id);
+  renderQueue();
+  updateStats();
+}
+
+function setupSocket() {
+  socket.on('connect', () => {
+    document.getElementById('last-updated').textContent = 'Connected — ' + new Date().toLocaleTimeString();
+  });
+
+  socket.on('new_photo', (data) => {
+    // Reload queue to get full data
+    loadQueue();
+
+    // Show notification
+    const notif = document.createElement('div');
+    notif.style.cssText = `
+      position:fixed;bottom:24px;right:24px;
+      background:var(--surface);border:1px solid var(--gold);
+      color:var(--text);padding:16px 24px;border-radius:8px;
+      font-size:13px;z-index:9999;
+      animation:slideIn 0.3s ease;
+    `;
+    notif.textContent = `📸 New photo from ${data.guest_name || 'a guest'}`;
+    document.body.appendChild(notif);
+    setTimeout(() => notif.remove(), 4000);
+  });
+
+  socket.on('print_status_update', (data) => {
+    const item = queue.find(i => i.id === data.id);
+    if (item) {
+      item.print_status = data.status;
+      renderQueue();
+      updateStats();
+    }
+  });
+
+  socket.on('session_deleted', (data) => {
+    queue = queue.filter(i => i.id !== data.id);
+    renderQueue();
+    updateStats();
+  });
+
+  socket.on('print_deleted', (data) => {
+    queue = queue.filter(i => i.id !== data.id);
+    renderQueue();
+    updateStats();
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(str));
+  return div.innerHTML;
+}
+
+// Auto-refresh every 30s
+setInterval(loadQueue, 30000);
+</script>
+
+<style>
+@keyframes slideIn {
+  from { transform: translateX(100px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+</style>
+</body>
+</html>
